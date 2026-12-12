@@ -1783,6 +1783,14 @@ The **whole flow carries over**: the named feature sets, time split, `pred` rule
     - **Dependabot's first two alerts, fixed:** soupsieve 3.0.4 -> 4.1.1 (high: a polynomial-time denial of service in a CSS combinator; via BeautifulSoup in yfinance and nbconvert) and tornado 6.6 -> 6.6.1 (low: an open redirect; via the Jupyter kernel). Both transitive, upgraded alone (`uv lock --upgrade-package`); 231 tests pass; a smoke test ran BeautifulSoup selectors and a Jupyter kernel. Neither touches a calculation, so no rerun. The dashboard's requirements pin neither.
     - **Retired scripts deleted (your call, as recommended):** the four PowerShell scripts for the Alpha Vantage task and the PC monthly run. `monthly_run.ps1` still worked, so re-registering it would have posted the picks twice. The running guide now says they're in the git history.
 
+### Session 42 — Friday, 11 Dec 2026 (after the course: a state check; #104, filelock)
+
+- **The course is over.** No grading or review is left, so `main` no longer has to stay at the submitted commit 65a0473. From here on the project is improved out of curiosity, under the same working rules.
+- **State check.** Open: #102 (MRNA's rule score) and #103 (Actions on Node 20), both parked on 3 Dec. Every monthly-workflow run since the 1 Dec picks has passed (the Worker at 03:17 UTC daily). GitHub's backup schedule (04:17 UTC) now starts 11 to 17 h late (15:37 to 20:59 UTC), so it would land after the open if the Worker ever failed.
+- **New: 29 Dependabot alerts (opened 8 Dec), all `filelock` 4.2.7** (4 medium, 25 low: lock races, timeout overruns, Windows soft-lock recovery), all patched in 4.3.0. Opened as #104.
+- **#104, the upgrade (your call: 4.3.3, as recommended).** PyPI had six releases in a week, 4.5.1 about three hours old. 4.3.3 is a week old, the last patch of 4.3, and the smallest jump that fixes every alert. Locked with `uv lock --upgrade-package filelock==4.3.3`: the diff changes `filelock` alone. It comes in through `huggingface-hub` (the datasets, used by the monthly run) and through pre-commit's `virtualenv`; no installed package vendors a copy. The dashboard pins `huggingface_hub` but not `filelock`, so Streamlit resolves `filelock` on its own. Checks: 231 tests, ruff, format and `mkdocs build --strict` pass; a smoke test took and released a `FileLock`. No calculation uses it, so no rerun. The Docker build and Trivy scan run in CI (the workflow's path filter covers `uv.lock`; Docker Desktop wasn't running).
+- **Trap: the local `.venv` pointed at a Python that no longer exists** (likely removed by an update); uv ignored it with a warning. `uv sync` rebuilt it.
+
 ---
 
 ## 9. Decisions and Parking Lot
