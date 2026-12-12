@@ -59,8 +59,9 @@ flowchart LR
 
 - **[Live dashboard](https://sp500-momentum-winners.streamlit.app/)** (may take a minute to wake
   up): this month's top 10 from the model and from the 6-month rule, each held one month so the
-  two compete like for like (the rule in the table above isn't tracked live), the live record
-  (from January 2027), the backtest and model monitoring.
+  two compete like for like; $10,000 in the rule from the table above against $10,000 in SPY,
+  from the 30 November 2026 picks on; the live record (both from January 2027), the backtest and
+  model monitoring.
 - **[Monthly picks on Telegram](https://t.me/s/sp500_momentum_picks)**: posted the night after each
   month's last close; readable in a browser, no account needed.
 

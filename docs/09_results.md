@@ -141,8 +141,9 @@ already do better, and no strategy chosen in advance clearly beats SPY per unit 
 - **Two models not chosen did better per unit of risk than the 6-month rule on the test years:**
   the neural network and the decision tree (Sharpe ratios 0.97 and 0.92, against 0.84). Nothing seen
   before the test pointed to them, and picking one now would be choosing on the test.
-- **The one test still to come is the live record:** the model's and the 6-month rule's picks, made
-  each month before their results are known ([Chapter 8](08_automation.md)).
+- **The one test still to come is the live record:** the model's and the 6-month rule's picks, and
+  $10,000 in the chosen rule against $10,000 in SPY from December 2026, all made each month before
+  their results are known ([Chapter 8](08_automation.md)).
 
 [Chapter 10](10_lessons.md) asks why the models lost and what that means.
 
@@ -157,8 +158,7 @@ already do better, and no strategy chosen in advance clearly beats SPY per unit 
   rule win on Sharpe too, which is why the cut was fixed in advance.
 - **Costs are a flat 0.1% a side;** taxes and the price impact of large orders aren't modelled
   ([Chapter 7](07_simulation.md)).
-- **The chosen rule isn't tracked live.** The live record follows the model and the 6-month rule
-  (top 10, held one month), so it compares only how stocks are picked; tracking more rules would
-  make it another place to pick a winner from
-  ([Chapter 8, §3.2](08_automation.md#32-what-gets-published)). So the chosen rule's result rests on
-  the backtest alone.
+- **The chosen rule's live record is only starting.** It's followed as $10,000 against SPY from
+  the picks of 30 November 2026 on, added before its first month had ended
+  ([Chapter 8, §3.2](08_automation.md#32-what-gets-published)). A few months say little about a
+  strategy this volatile, so for now its result rests on the backtest.

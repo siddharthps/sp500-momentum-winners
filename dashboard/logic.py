@@ -50,6 +50,18 @@ def value_paths(returns: pd.DataFrame, start_value: float = START_DOLLARS) -> pd
     return pd.concat([start, grown])
 
 
+def tracker_paths(tracker: pd.DataFrame, start_value: float = START_DOLLARS) -> pd.DataFrame:
+    """The forward tracker's values (#108) by month, with the starting $10,000 as the first row
+    (the month of the first tracked decision), named like `LINES` so they keep their colours."""
+    if tracker.empty:
+        return pd.DataFrame()
+    t = tracker.set_index("month")[["rule_value", "spy_value"]]
+    t.columns = ["chosen_rule", "spy"]
+    first = (pd.Period(t.index[0], freq="M") - 1).strftime("%Y-%m")
+    start = pd.DataFrame([[start_value, start_value]], columns=t.columns, index=[first])
+    return pd.concat([start, t])
+
+
 def summary(returns: pd.DataFrame) -> pd.DataFrame:
     """Per column: what $10,000 became, yearly return, volatility, worst fall, months."""
     rows = {}

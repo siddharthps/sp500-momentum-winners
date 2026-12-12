@@ -208,3 +208,24 @@ def test_without_publishing_it_just_posts():
     calls = _Calls()
     assert _run(calls, publish=False)
     assert calls.log == ["post"]
+
+
+def test_a_failing_tracker_alerts_privately_and_lets_the_picks_post(monkeypatch):
+    from sp500_momentum import monitoring
+
+    alerts = []
+    asof = pd.Period("2027-01", freq="M")
+    ok = pd.DataFrame({"month": ["2026-12"], "rule_value": [1.0], "spy_value": [1.0]})
+    monkeypatch.setattr(monitoring, "forward_tracker", lambda *a, **k: ok)
+    got = pr.tracker_or_none(None, pd.DataFrame(), asof, True, alert=lambda m, d: alerts.append(m))
+    assert got is ok and alerts == []
+
+    def broken(*a, **k):
+        raise ValueError("No value for ['XYZ'] in 2026-12 or 2027-01")
+
+    monkeypatch.setattr(monitoring, "forward_tracker", broken)
+    got = pr.tracker_or_none(None, pd.DataFrame(), asof, True, alert=lambda m, d: alerts.append(m))
+    assert got is None
+    assert (
+        len(alerts) == 1 and "No value for" in alerts[0] and "picks posted without it" in alerts[0]
+    )

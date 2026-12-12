@@ -73,6 +73,14 @@ LIVE_MODEL = MODELS_DIR / "live_headline.joblib"
 LIVE_TOP_N = 10
 LIVE_RULE_SIGNAL = "ret_6m"  # the plain rule published next to the model (decisions.md, 5 Nov)
 LIVE_MIN_PRICED = 0.95  # share of the month's members that must have a month-end price
+# The forward tracker (#108, decisions.md 11 Dec): $10,000 in the rule chosen on 2010-22 against
+# $10,000 in SPY, from the first live picks made before their trade. The rule is frozen here, not
+# re-selected: the grid's choice (top 5 by 6-month return, each held 6 months) as reported in the
+# book. Its picks are ranks 1-5 of the live rule list (same signal and tie-break).
+TRACKER_START = "2026-11"  # decision month of the first tracked picks (30 Nov 2026)
+TRACKER_SIGNAL = LIVE_RULE_SIGNAL
+TRACKER_TOP_N = 5
+TRACKER_HOLD = 6
 # Shown on the public dataset card and the dashboard. Not "every delisted company's prices
 # collected": 80 of the 216 tried have no free history (4.5% of member-months unpriced).
 DATA_STATUS = "final: rebuilt 16 Nov 2026 (final-2026-11b)"
