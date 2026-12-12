@@ -1804,6 +1804,8 @@ The **whole flow carries over**: the named feature sets, time split, `pred` rule
     - The reasoning and sources are in decisions.md ("MRNA's live rule score is genuine").
 - **Trap: price flags are for review only.** An automatic outlier filter would have dropped the year's biggest real momentum move. The flag did its job here: it prompted a check.
 - **Trap: one vendor can't vouch for itself.** Our table and the fresh pull both come from Yahoo, so their agreement proves little. The independent evidence is the volume pattern and press figures that match ours.
+- **#111, AES and TECH have no sector.** #108's branch dry run (12 Dec) stopped at the run's own check, "no sector for AES, TECH". Wikipedia's changes table (read with the project's own parser, in memory): AES left on 2 Dec (acquired by a consortium including GIP and EQT), TECH on 4 Dec (acquired by Merck KGaA). Every run rebuilds features for all past members, so **the real 1 Jan run would have stopped and posted nothing.** Fixed the documented way: AES Utilities and TECH Health Care added to `removed_sectors.csv`, the sectors Wikipedia listed while they were members (our 16 Nov snapshot). Neither is among the tracked picks.
+    - **Lesson: a dry run of the whole monthly run is worth doing between live runs,** not only after a code change: index changes during the month can break the next run, and a forced dry run finds that weeks early.
 
 ---
 
