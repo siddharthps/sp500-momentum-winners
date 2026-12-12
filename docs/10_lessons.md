@@ -112,11 +112,10 @@ Two things wouldn't change:
 - **One test window of 45 months,** dominated by one market theme, in a mostly rising market. A
   different four years could tell a different story: with the cut a year earlier, SPY's poor 2022
   would make the chosen rule win on Sharpe too, which is why the cut was fixed in advance.
-- **The chosen rule isn't tracked live.** The live record follows the model and the 6-month rule
-  (top 10, held one month), so it compares only how stocks are picked. Tracking more rules would
-  make it another place to pick a winner from
-  ([Chapter 8, §3.2](08_automation.md#32-what-gets-published)). So the chosen rule's result rests on
-  the backtest alone.
+- **The chosen rule's live record is only starting.** It's followed as $10,000 against SPY from
+  the picks of 30 November 2026 on, added before its first month had ended
+  ([Chapter 8, §3.2](08_automation.md#32-what-gets-published)). Until it has run for a good while,
+  the chosen rule's result rests on the backtest.
 
 ### 4.3 The trading assumptions
 

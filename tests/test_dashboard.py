@@ -99,6 +99,9 @@ def data_dir(tmp_path):
     monitoring.live_record(None, pd.DataFrame(), pd.Period("2026-11", freq="M"), None).to_parquet(
         tmp_path / "live_record.parquet"
     )
+    monitoring.forward_tracker(
+        None, pd.DataFrame(), pd.Period("2026-11", freq="M"), None
+    ).to_parquet(tmp_path / "forward_tracker.parquet")
     pd.DataFrame({"month": ["2026-10"], "feature": ["vol_3m"], "psi": [0.12]}).to_parquet(
         tmp_path / "monitoring.parquet"
     )
@@ -126,6 +129,56 @@ def test_the_app_runs_end_to_end_offline(data_dir, monkeypatch):
     assert any("not investment advice" in w.value for w in at.warning)
     at.radio[0].set_value("2020–2022 (where the model was chosen)").run()
     assert not at.exception, at.exception
+
+
+def _app(data_dir, monkeypatch):
+    import streamlit as st
+    from streamlit.testing.v1 import AppTest
+
+    st.cache_data.clear()  # load() is cached across runs in one process: read this folder
+    monkeypatch.setenv("DASHBOARD_DATA_DIR", str(data_dir))
+    monkeypatch.chdir(DASHBOARD)
+    return AppTest.from_file(str(DASHBOARD / "app.py"), default_timeout=60).run()
+
+
+def test_the_live_tab_shows_the_forward_tracker_once_a_month_has_ended(data_dir, monkeypatch):
+    pd.DataFrame(
+        {
+            "month": ["2026-12", "2027-01"],
+            "rule": [0.10, -0.01],
+            "spy": [0.10, 0.10],
+            "cost": [0.001, 0.0002],
+            "rule_value": [11_000.0, 10_890.0],
+            "spy_value": [11_000.0, 12_100.0],
+        }
+    ).to_parquet(data_dir / "forward_tracker.parquet")
+    at = _app(data_dir, monkeypatch)
+    assert not at.exception, at.exception
+    values = {m.label: m.value for m in at.metric}
+    assert values == {"Chosen rule": "$10,890", "SPY": "$12,100"}
+
+
+def test_the_app_still_loads_a_dataset_without_the_tracker(data_dir, monkeypatch):
+    (data_dir / "forward_tracker.parquet").unlink()  # a dataset pushed before #108
+    at = _app(data_dir, monkeypatch)
+    assert not at.exception, at.exception
+    assert len(at.tabs) == 5 and not at.metric
+
+
+def test_tracker_paths_start_at_ten_thousand_the_month_before():
+    tracker = pd.DataFrame(
+        {
+            "month": ["2026-12", "2027-01"],
+            "rule_value": [11_000.0, 10_890.0],
+            "spy_value": [11_000.0, 12_100.0],
+        }
+    )
+    p = logic.tracker_paths(tracker)
+    assert p.index.tolist() == ["2026-11", "2026-12", "2027-01"]
+    assert p.iloc[0].tolist() == [10_000, 10_000]
+    assert p.columns.tolist() == ["chosen_rule", "spy"]  # logic.LINES' names: same colours
+    assert p["chosen_rule"].tolist() == [10_000, 11_000, 10_890]
+    assert logic.tracker_paths(tracker.iloc[:0]).empty
 
 
 def test_feature_labels_are_readable_for_whole_families():

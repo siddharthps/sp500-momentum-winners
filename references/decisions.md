@@ -533,7 +533,7 @@ a stock is the month's top gainer.
 **What the live record tracks (11 Nov)**
 
 - **Two lists only: the headline model and its plain twin, the 6-month top 10 held one month.** They differ only in how stocks are chosen (same N, same members, same next open, same one-month hold, equal weights), so a live difference can only come from the model's choices. This continues the backtest's own pairing (Chapters 6–7).
-- **The rule chosen on 2010–2022 (top 5, held 6 months) is not tracked live** (your call, as recommended). It differs from the model in three ways at once; its monthly "picks" are one sixth of a 30-stock staggered portfolio, so a one-month score wouldn't describe it; and live slice accounting is new code before the deadline. It could have been declared without bias (no live month existed yet), so its absence is a stated limitation: its result rests on the backtest alone.
+- **The rule chosen on 2010–2022 (top 5, held 6 months) is not tracked live** (your call, as recommended; superseded on 11 Dec by the forward tracker, #108, below). It differs from the model in three ways at once; its monthly "picks" are one sixth of a 30-stock staggered portfolio, so a one-month score wouldn't describe it; and live slice accounting is new code before the deadline. It could have been declared without bias (no live month existed yet), so its absence is a stated limitation: its result rests on the backtest alone.
 - **No live comparison of many rules:** picking the best of several live would be choosing on the live data.
 
 **A Cloudflare Worker starts the monthly run (16 Nov, #76)**
@@ -600,6 +600,19 @@ a stock is the month's top gainer.
     - **The press agrees with our numbers:** +156% in August ([Yahoo Finance / Insider Monkey, 1 Sep 2026](https://finance.yahoo.com/markets/stocks/articles/moderna-mrna-soars-156-august-054454391.html)); +176% on 19 Aug ([Yahoo Finance live blog, 19 Aug 2026](https://finance.yahoo.com/markets/live/stock-market-today-wednesday-august-19-dow-sp-500-nasdaq-081116064.html)); "more than 550% this year" by 28 Sep ([The Motley Fool, 28 Sep 2026](https://www.fool.com/investing/2026/09/28/up-over-550-in-2026-is-it-too-late-to-buy-moderna-stock/)); our table has $29.49 (Dec 2025) to $192.57 (Sep 2026), +553%.
     - **The scores reproduce from the closes:** $221.72 / $45.94 - 1 = 3.83 (30 Oct against 30 Apr), and $243.80 / $47.19 - 1 = 4.17 (30 Nov against 29 May).
 - **A flag is a prompt to check, not a filter.** `price_flags.csv` lists months over +100% or under -75% and drops nothing. That's right here: dropping flagged months automatically would have removed one of 2026's biggest genuine momentum moves, the kind of move the rule exists to catch.
+
+**The forward tracker: $10,000 in the chosen rule against SPY (11 Dec, #108), your calls, as recommended**
+
+Settled on 11 Dec 2026, before the tracker's first month (December) had ended. This replaces the 11 Nov limitation "the rule chosen on 2010-2022 is not tracked live".
+
+- **What's tracked: the chosen rule only, against SPY** (your framing: the strategy the backtest reported, going forward, nothing else). The rule is frozen as config constants (top 5 by 6-month return, each held 6 months), not re-selected each run; a run warns if a data rebuild ever makes the grid choose differently.
+- **Forward only, from the 30 Nov 2026 picks.** They were recorded at 03:17 UTC on 1 Dec, before the open, and the strategy was fixed years before, so having seen part of December can't bias anything. No backtest months are mixed in. Picks made after their trade are left out (`notify.tradeable`), as in the live record.
+- **Its picks are the live rule list's ranks 1-5:** the same signal and tie-break as the grid's `pred_mom_6m_top5`. Checked on the book's data: identical in all 46 decision months from Jan 2023.
+- **Accounting: the backtest's staggered slots, valued at each month-end close, trades at the real next open** (`backtest.simulate_at_close`). That way each month's figure is ready in the first-weekday run; open-to-open would put every result a month late. With close = open it equals `simulate` exactly (a property test, 200 random cases). On real 2023-26 data, started fresh in Jan 2023: monthly correlation 0.979, mean difference +0.03% a month, final values 1.3% apart (each overnight move lands in the next month).
+- **Costs:** 0.1% a side on what's traded, as in the backtest; SPY bought once, no cost (its fee is in its price), as in `benchmark_returns`.
+- **Shown first on the dashboard's Live record tab** (two values and a linear-scale chart) **and as lines in the monthly message**, once a month has ended. The model-vs-rule record stays, below it.
+- **A tracker failure never stops the post:** the private chat is told and the picks go out without its lines. It's secondary to the picks.
+- **Dev dependency: Hypothesis 6.170.28** for the property tests (no look-ahead; equal to `simulate` when close = open), the newest release at least a week old, as for filelock (#104).
 
 **Tooling:** Cookiecutter Data Science v2.3.0 layout, uv, Python 3.12, pytest, ruff. No Makefile
 (Windows), so each step is a command in `sp500_momentum.dataset`.

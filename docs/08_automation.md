@@ -59,10 +59,16 @@ advance) and the **6-month rule's** (which beat it in every test). Showing only 
 the project's own finding; showing only the rule would drop the choice made in advance. Side by
 side, they're a live head-to-head.
 
-The rule chosen in Chapter 7 (the top 5 by 6-month return, held six months) isn't published. The
-live record compares one thing, how stocks are chosen, so the rule appears in the model's form: ten
-names, held one month. Tracking more rules would make the live record another place to pick a
-winner from.
+The live record compares one thing, how stocks are chosen, so the rule appears in the model's form:
+ten names, held one month.
+
+The rule chosen in Chapter 7 (the top 5 by 6-month return, each held six months) is the result the
+book reports, so it's followed on its own: **$10,000 in it against $10,000 in SPY**, from the picks
+of 30 November 2026 on, and no backtest months mixed in. It needs no list of its own: its picks are
+the rule list's first five. It's simulated as in Chapter 7 (a sixth of the money turns over each
+month, 0.1% a side), valued at each month-end close so the figure is ready in the next month's
+first message. It was added on 11 December 2026, before its first month had ended, and nothing else
+will be: tracking more rules would make the live record another place to pick a winner from.
 
 The first file, for October 2026, was made on 5 November: after the open it would have traded at,
 and before the final rebuild. It uses only data to 30 October, so nothing leaks, but it couldn't
@@ -73,9 +79,9 @@ truly live picks are made on 1 December 2026.
 
 | Where | What | Who |
 | --- | --- | --- |
-| **Public Telegram channel** | Both lists, the month's index changes and the share of members priced; from January 2027, also how last month's picks did against SPY | Anyone, in a browser |
+| **Public Telegram channel** | Both lists, the month's index changes and the share of members priced; from January 2027, also how last month's picks did against SPY and what $10,000 in the chosen rule and in SPY has become | Anyone, in a browser |
 | **Private Telegram chat** | Why a run stopped, in its checks' own words, or that publishing failed (the picks are kept) | The project's owner |
-| **[Dashboard](https://sp500-momentum-winners.streamlit.app/)** | This month's picks, the live record (from January 2027), the backtest (as in Chapter 7) and input drift | Anyone |
+| **[Dashboard](https://sp500-momentum-winners.streamlit.app/)** | This month's picks, the chosen rule's $10,000 against SPY's and the live record (both from January 2027), the backtest (as in Chapter 7) and input drift | Anyone |
 | **Public dataset** (Hugging Face) | This project's own numbers: the member table and features without raw prices, model scores, live picks, results | Anyone |
 | **Private dataset** (Hugging Face) | Everything, including the vendors' prices (they may be used but not redistributed) and the trained models | The cloud run, by token |
 
@@ -148,8 +154,11 @@ no month is missed. So the run lives on GitHub's servers, not on one computer:
 - **The run depends on free sources** (Wikipedia, Yahoo, FRED, whose archive of past versions needs
   a free key), which can change format or limit requests. The checks catch an incomplete month, not
   every possible error in the data.
-- **The live result is measured slightly differently from the backtest** (to the month-end close,
-  not the next open): one overnight move, the price of reporting on the first weekday.
+- **The live results are measured slightly differently from the backtest** (to the month-end
+  close, not the next open): one overnight move, the price of reporting on the first weekday. For
+  the chosen rule's $10,000 this moves each overnight change into the next month; over the test
+  years (from a fresh start in January 2023) the two ways of measuring moved together month by
+  month and ended 1.3% apart.
 - **The job relies on two outside services staying up:** GitHub, which runs it, and Cloudflare,
   which starts it. GitHub switches jobs off in quiet public repositories after 60 days; the trigger
   switches this one back on each night. Its access token expires on 16 Nov 2027: if it isn't

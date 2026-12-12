@@ -175,6 +175,15 @@ def dashboard_tables(folder: Path, status: str) -> list[str]:
     asof = pd.Timestamp.now().to_period("M")
     live = monitoring.live_record(record, prices, asof, notify.tradeable, members)
     live.to_parquet(folder / "live_record.parquet", index=False)
+    # The forward tracker (#108): derived values only, no vendor prices. Like the message, the
+    # rest of the dashboard's tables don't wait on it (the run has already alerted if it failed).
+    tables = ["strategy_returns.parquet", "live_record.parquet"]
+    try:
+        tracker = monitoring.forward_tracker(record, prices, asof, notify.tradeable)
+        tracker.to_parquet(folder / "forward_tracker.parquet", index=False)
+        tables.append("forward_tracker.parquet")
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"Forward tracker not written: {type(e).__name__}: {e}")
 
     imp = evaluate.feature_importance(
         joblib.load(MODELS_DIR / f"{headline}.joblib"), prep.feature_columns(feats.columns)
@@ -201,7 +210,7 @@ def dashboard_tables(folder: Path, status: str) -> list[str]:
         "latest_decision": pd.Timestamp(feats["date"].max()).strftime("%Y-%m-%d"),
     }
     (folder / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
-    return ["strategy_returns.parquet", "live_record.parquet", "monitoring.parquet", "meta.json"]
+    return [*tables, "monitoring.parquet", "meta.json"]
 
 
 @app.command()

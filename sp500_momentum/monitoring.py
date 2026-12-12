@@ -7,15 +7,28 @@
 - **The live record:** every tradeable month of live picks whose holding month has ended: each
   strategy's average return from the next open to the following month-end close, SPY's over the
   same span, and how many picks beat it.
+- **The forward tracker (#108):** $10,000 in the rule chosen on 2010-22 against $10,000 in SPY,
+  from the first live picks made before their trade, valued at each month-end close.
 - **Strategy returns:** the monthly net returns of the strategies the dashboard draws, from the
   same simulation as notebook 04.
 """
 
+from loguru import logger
 import numpy as np
 import pandas as pd
 
 from sp500_momentum import backtest as bt
-from sp500_momentum.config import HOLD_MONTHS, RULE_CHECK_FROM, SPLIT
+from sp500_momentum.config import (
+    COST_PER_SIDE,
+    HOLD_MONTHS,
+    RULE_CHECK_FROM,
+    SPLIT,
+    START_DOLLARS,
+    TRACKER_HOLD,
+    TRACKER_SIGNAL,
+    TRACKER_START,
+    TRACKER_TOP_N,
+)
 
 EPS = 1e-4  # floor for an empty bin's share, so the log stays finite
 
@@ -136,6 +149,94 @@ def live_record(
 
 
 # ---------------------------------------------------------------------------------------------
+# The forward tracker (#108)
+# ---------------------------------------------------------------------------------------------
+
+TRACKER_COLUMNS = ["month", "rule", "spy", "cost", "rule_value", "spy_value"]
+
+
+def tracker_rule() -> str:
+    """The grid's name for the tracked rule, to compare with the grid's own choice."""
+    return f"{bt.rule_name(TRACKER_SIGNAL, TRACKER_TOP_N)}_h{TRACKER_HOLD}"
+
+
+def close_and_open(prices: pd.DataFrame, last: pd.Period) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Month x price_ticker tables of the month-end close and of the open after it, up to
+    `last` (or the end of the data, if sooner: a missing month is never filled in). A series'
+    last month has no next open, so its close is used, and after that both stay flat (cash),
+    as in `backtest.value_matrix`."""
+    p = prices.assign(month=pd.PeriodIndex(prices["month"], freq="M"))
+    p = p[p["month"] <= last].assign(
+        open_px=lambda d: pd.to_numeric(d["entry_px"], errors="coerce").fillna(d["close_adj"])
+    )
+    tables = [
+        p.pivot_table(index="month", columns="price_ticker", values=v, aggfunc="last")
+        for v in ["close_adj", "open_px"]
+    ]
+    months = pd.period_range(tables[0].index.min(), tables[0].index.max(), freq="M")
+    close, entry = (t.reindex(months).ffill() for t in tables)
+    return close, entry.reindex(columns=close.columns)
+
+
+def forward_tracker(
+    record: pd.DataFrame | None,
+    prices: pd.DataFrame,
+    asof: pd.Period,
+    tradeable,
+    start: str = TRACKER_START,
+    top_n: int = TRACKER_TOP_N,
+    hold: int = TRACKER_HOLD,
+    cost: float = COST_PER_SIDE,
+    start_value: float = START_DOLLARS,
+) -> pd.DataFrame:
+    """$`start_value` in the chosen rule against $`start_value` in SPY, from the first tracked
+    decision on (decisions.md, 11 Dec 2026). One row per finished month earned (before `asof`):
+    each side's return, the rule's cost, and what each `start_value` has become.
+
+    The rule's picks are the first `top_n` of the recorded rule list at each decision from
+    `start`, made before their trade (`tradeable(made_at, decision_date)`), held `hold` months
+    in staggered slots and valued at month-end closes (`backtest.simulate_at_close`). SPY is
+    bought at the same first open and held (no cost: its fee is in its price)."""
+    empty = pd.DataFrame(columns=TRACKER_COLUMNS)
+    if record is None or record.empty:
+        return empty
+    r = record[(record["strategy"] == "rule") & (record["rank"] <= top_n)]
+    made_in_time = [bool(tradeable(m, d)) for m, d in zip(r["made_at"], r["decision_date"])]
+    r = r.loc[np.array(made_in_time, dtype=bool)]  # an empty list would select columns
+    months = pd.PeriodIndex(pd.to_datetime(r["decision_date"]), freq="M")
+    last = asof - 1  # the last finished month
+    keep = (months >= pd.Period(start, freq="M")) & (months < last)
+    r, months = r[keep], months[keep]
+    if r.empty:
+        return empty
+    picks = {
+        m: g.sort_values("rank")["price_ticker"].tolist() for m, g in r.groupby(months, sort=True)
+    }
+    close, entry = close_and_open(prices, last)
+    sim = bt.simulate_at_close(picks, close, entry, hold, cost)
+    first = min(picks)
+    spy = pd.Series(
+        {
+            e: close.loc[e, "SPY"]
+            / (entry.loc[first, "SPY"] if e == first + 1 else close.loc[e - 1, "SPY"])
+            - 1
+            for e in sim.index
+        }
+    )
+    out = pd.DataFrame(
+        {
+            "month": sim.index.astype(str),
+            "rule": sim["ret"].to_numpy(),
+            "spy": spy.to_numpy(),
+            "cost": sim["cost"].to_numpy(),
+        }
+    )
+    out["rule_value"] = start_value * (1 + out["rule"]).cumprod()
+    out["spy_value"] = start_value * (1 + out["spy"]).cumprod()
+    return out[TRACKER_COLUMNS]
+
+
+# ---------------------------------------------------------------------------------------------
 # Strategy returns for the dashboard's paths
 # ---------------------------------------------------------------------------------------------
 
@@ -161,6 +262,11 @@ def strategy_returns(
     grid_panel = bt.add_rule_preds(panel)
     grid_r, grid_c = bt.run_grid(grid_panel, values, HOLD_MONTHS)
     best, _, _ = bt.selection_check(grid_r, bench, rf, grid_c, RULE_CHECK_FROM)
+    if best != tracker_rule():  # only a change to the 2010-22 data could do this
+        logger.warning(
+            f"The grid now chooses {best}, but the forward tracker follows {tracker_rule()} "
+            "(frozen in config, #108): check what changed in the data"
+        )
     out["chosen_rule"] = grid_r[best]
     out["spy"] = bench["spy"]
     out["equal_weight"] = bench["equal_weight"]

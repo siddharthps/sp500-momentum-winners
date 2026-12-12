@@ -24,6 +24,8 @@ FILES = [
     "monitoring.parquet",
     "meta.json",
 ]
+# Written by runs since #108: a dataset pushed before then doesn't have it.
+OPTIONAL = ["forward_tracker.parquet"]
 GITHUB = "https://github.com/siddharthps/sp500-momentum-winners"
 CHANNEL = "https://t.me/s/sp500_momentum_picks"
 
@@ -39,7 +41,21 @@ def load() -> dict:
             from huggingface_hub import hf_hub_download
 
             paths[name] = Path(hf_hub_download(REPO, name, repo_type="dataset"))
+    for name in OPTIONAL:
+        if local:
+            path = Path(local) / name
+            paths[name] = path if path.exists() else None
+        else:
+            from huggingface_hub import hf_hub_download
+            from huggingface_hub.errors import EntryNotFoundError
+
+            try:
+                paths[name] = Path(hf_hub_download(REPO, name, repo_type="dataset"))
+            except EntryNotFoundError:  # only "not there": anything else should still fail
+                paths[name] = None
+    tracker = paths["forward_tracker.parquet"]
     return {
+        "tracker": pd.read_parquet(tracker) if tracker else pd.DataFrame(),
         "picks": pd.read_csv(paths["live_picks.csv"]),
         "returns": pd.read_parquet(paths["strategy_returns.parquet"]),
         "live": pd.read_parquet(paths["live_record.parquet"]),
@@ -52,7 +68,7 @@ def money(v: float) -> str:
     return f"${v:,.0f}"
 
 
-def paths_chart(paths: pd.DataFrame) -> go.Figure:
+def paths_chart(paths: pd.DataFrame, log: bool = True) -> go.Figure:
     fig = go.Figure()
     for col, (label, colour) in logic.LINES.items():
         if col in paths and paths[col].notna().any():
@@ -67,11 +83,11 @@ def paths_chart(paths: pd.DataFrame) -> go.Figure:
     fig.add_hline(y=logic.START_DOLLARS, line={"color": "#c3c2b7", "width": 1})
     fig.update_layout(
         yaxis={
-            "type": "log",
+            "type": "log" if log else "linear",
             "tickprefix": "$",
             "showtickprefix": "all",
             "tickformat": ",.0f",
-            "title": "value of $10,000 (log scale)",
+            "title": "value of $10,000" + (" (log scale)" if log else ""),
         },
         legend={"orientation": "h", "y": -0.2},
         margin={"t": 10},
@@ -132,6 +148,32 @@ with picks_tab:
     )
 
 with live_tab:
+    st.subheader("$10,000 in the chosen rule against $10,000 in SPY")
+    tracker = data["tracker"]
+    if tracker.empty:
+        st.info(
+            "Tracking starts with the picks at the 30 November 2026 close: $10,000 in the rule the "
+            "backtest chose (the top 5 by 6-month return, each held 6 months) and $10,000 in SPY, "
+            "both bought at the 1 December open. The first month's value appears in early "
+            "January 2027."
+        )
+    else:
+        last = tracker.iloc[-1]
+        cols = st.columns(2)
+        for col, label, value in [
+            (cols[0], "Chosen rule", last["rule_value"]),
+            (cols[1], "SPY", last["spy_value"]),
+        ]:
+            col.metric(label, money(value), f"{value / logic.START_DOLLARS - 1:+.1%}")
+        st.plotly_chart(paths_chart(logic.tracker_paths(tracker), log=False), width="stretch")
+        st.caption(
+            "From the picks at the 30 November 2026 close, forward only: no backtest months. The "
+            "rule buys the top 5 by 6-month return each month and holds each pick 6 months (a "
+            "sixth of the money turns over each month), after 10 bps a side; SPY is bought once. "
+            "Valued at each month-end close."
+        )
+
+    st.subheader("The model against the 6-month rule (top 10, held one month)")
     live = data["live"]
     if live.empty:
         st.info(

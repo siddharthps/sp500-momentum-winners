@@ -156,6 +156,25 @@ def test_picks_message_has_both_lists_the_result_and_the_footer():
     assert "+5.0% vs SPY +2.0%; 6 of 10 beat SPY" in msg
     assert "+1 (NEW), −1 (OLD)" in msg
     assert msg.endswith(nt.FOOTER)
+    assert "$10,000" not in msg  # no tracker passed: no tracker line
+
+
+def test_picks_message_shows_the_forward_tracker_once_a_month_has_ended():
+    picks = pd.DataFrame({"strategy": ["model", "rule"], "ticker": ["A", "B"], "rank": [1, 1]})
+    tracker = pd.DataFrame(
+        {
+            "month": ["2026-12", "2027-01"],
+            "rule_value": [11_000.0, 10_875.4],
+            "spy_value": [11_000.0, 12_100.0],
+        }
+    )
+    args = (picks, pd.Timestamp("2027-01-29"), None, ([], []), 0.99)
+    msg = nt.picks_message(*args, tracker=tracker)
+    assert "<b>$10,000 from the start of December 2026 to the end of January 2027</b>" in msg
+    assert "Chosen rule (the rule list's first 5, each held 6 months): $10,875" in msg
+    assert "SPY: $12,100" in msg
+    # before the first month ends the table is empty: the message says nothing about it
+    assert "$10,000" not in nt.picks_message(*args, tracker=tracker.iloc[:0])
 
 
 def test_alert_and_av_messages():

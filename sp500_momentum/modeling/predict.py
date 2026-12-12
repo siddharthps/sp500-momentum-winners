@@ -287,6 +287,31 @@ def record_then_post(
     return True
 
 
+def tracker_or_none(
+    record: pd.DataFrame | None,
+    prices: pd.DataFrame,
+    asof: pd.Period,
+    dry_run_notify: bool,
+    alert=notify.private,
+) -> pd.DataFrame | None:
+    """The forward tracker for the message (#108), or None if it can't be computed. The tracker is
+    secondary: a failure (a missing price, say) is told to the private chat and the picks are
+    still posted, without the tracker's lines."""
+    from sp500_momentum import monitoring
+
+    try:
+        return monitoring.forward_tracker(record, prices, asof, notify.tradeable)
+    except Exception as e:  # noqa: BLE001  (deliberately broad: it must never stop the post)
+        logger.error(f"Forward tracker failed: {type(e).__name__}: {e}")
+        alert(
+            notify.alert_message(
+                "Forward tracker", [f"{type(e).__name__}: {e}; picks posted without it"]
+            ),
+            dry_run_notify,
+        )
+        return None
+
+
 def stamp_now() -> str:
     """When the picks were made: UTC with its zone (ISO 8601), so a PC and a cloud runner write
     the same thing (#88). `notify.tradeable` reads it against the 09:30 New York open."""
@@ -411,7 +436,8 @@ def _run(download: bool, force: bool, dry_run_notify: bool, publish: bool = True
     # The public message: both lists, last month's live result, what changed in the index.
     changes = pd.read_csv(WIKIPEDIA_DIR / "sp500_changes.csv")
     previous = decision - pd.offsets.BMonthEnd(1)
-    result = notify.live_result(record, prices, pd.Timestamp.now().to_period("M"))
+    asof = pd.Timestamp.now().to_period("M")
+    result = notify.live_result(record, prices, asof)
     latest = feats[feats["date"] == decision]
     message = notify.picks_message(
         picks,
@@ -419,6 +445,7 @@ def _run(download: bool, force: bool, dry_run_notify: bool, publish: bool = True
         result,
         notify.index_changes(changes, previous, decision),
         latest["has_price"].astype(bool).mean(),
+        tracker=tracker_or_none(record, prices, asof, dry_run_notify),
     )
     record_then_post(message, publish, dry_run_notify)
 

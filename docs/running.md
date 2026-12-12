@@ -142,7 +142,13 @@ Each run:
    Worker-triggered run alerts the private Telegram chat. A failure of the Worker itself (an
    expired token) shows only in its Cloudflare logs; GitHub's backup still runs.
 4. A run after the next open (a missed night caught up later) still records its picks, but they're
-   left out of the live result.
+   left out of the live result and the forward tracker.
+5. The forward tracker (#108: $10,000 in the chosen rule, the top 5 of the rule list held 6
+   months, against $10,000 in SPY, from the 30 Nov 2026 picks) is rebuilt from the running record
+   each run: one line in the message and `forward_tracker.parquet` in the public dataset. Its
+   settings are frozen in `config.py` (`TRACKER_*`); if a data rebuild ever makes the backtest grid
+   choose a different rule, the run logs a warning. If the tracker fails (a missing price, say), the
+   private chat is told and the picks are still posted, without its lines.
 
 **Secrets.** GitHub (repository → Settings → Secrets and variables → Actions): `HF_USER`,
 `HF_TOKEN` (write), `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHANNEL_ID`, `TELEGRAM_CHAT_ID` and
@@ -240,8 +246,9 @@ most of what remains has no fix published yet.
 **[sp500-momentum-winners.streamlit.app](https://sp500-momentum-winners.streamlit.app/)**: a
 Streamlit app ([`dashboard/`](../dashboard/README.md)), hosted free on Streamlit Community Cloud
 from this repository's `main` branch. It may take ~30 s to wake if nobody has visited for a while.
-It has five tabs: the overview, this month's picks, the live record, the backtest, and model
-monitoring (input drift). It reads only the public dataset, so it holds no token. It rereads the
+It has five tabs: the overview, this month's picks, the live record (the forward tracker's $10,000
+first, then the model against the 6-month rule), the backtest, and model monitoring (input drift).
+A public dataset without `forward_tracker.parquet` (pushed before #108) still loads. It reads only the public dataset, so it holds no token. It rereads the
 public dataset every six hours, so a new month shows within six hours.
 `uv run streamlit run dashboard/app.py` runs it locally.
 
@@ -409,7 +416,7 @@ root, a git-ignored local file, to become issues. It leaves its changes uncommit
     ├── backtest.py    <- `pred*` rule columns, staggered-portfolio simulation with costs, the rule
     │                     grid, strategy versions (weighting, buffer, trend filter), dollar paths
     ├── diagnostics.py <- What the picks look like and where they win or lose (month-level margins)
-    ├── monitoring.py  <- Input drift (PSI), the live record, strategy returns for the dashboard
+    ├── monitoring.py  <- Input drift (PSI), the live record, the forward tracker, strategy returns for the dashboard
     ├── pipeline.py    <- The whole workflow as five calls (the run-all notebook), and rebuild-all
     ├── retries.py     <- Retries with longer waits (Wikipedia, FRED)
     ├── notify.py      <- Telegram: picks to the public channel, alerts to a private chat

@@ -273,6 +273,71 @@ def simulate(
     return out
 
 
+def simulate_at_close(
+    picks: Picks,
+    close: pd.DataFrame,
+    entry: pd.DataFrame,
+    hold: int,
+    cost: float = COST_PER_SIDE,
+) -> pd.DataFrame:
+    """`simulate`'s staggered portfolio (no trend filter), valued at each month-end close instead
+    of the next open: the forward tracker's accounting (#108), ready before the next open.
+
+    `close` and `entry` are month x price_ticker tables of the month-end close and of the next
+    open after it. Trades still happen at that open: a slot's holdings move from the close to the
+    open (the overnight move), the due slot is refreshed there (cost on the turnover, as in
+    `simulate`), and everything is valued at the next month-end close. The overnight move thus
+    lands in the following month. With `entry` equal to `close` this is exactly `simulate`
+    (a test holds it to that). Same output: `ret`, `gross`, `cost` by month earned.
+    """
+    slots: list[dict[str, float] | None] = [None] * hold  # weights at the last month-end close
+    months = close.index[(close.index >= min(picks)) & (close.index < close.index.max())]
+
+    def ratio(top: pd.DataFrame, top_m, bottom: pd.DataFrame, bottom_m, tickers) -> np.ndarray:
+        g = (top.loc[top_m, tickers] / bottom.loc[bottom_m, tickers]).to_numpy(dtype=float)
+        if np.isnan(g).any():
+            missing = [t for t, x in zip(tickers, g) if np.isnan(x)]
+            raise ValueError(f"No value for {missing} in {bottom_m} or {top_m}")
+        return g
+
+    rows = {}
+    for i, m in enumerate(months):
+        s = i % hold
+        new = picks.get(m, [])
+        gross, net, fees = [], [], []
+        for k in range(hold):
+            w = slots[k]
+            refresh = k == s and bool(new)
+            if not w and not refresh:
+                continue
+            gap, at_open = 1.0, {}
+            if w:  # the close-to-open move on what the slot holds
+                tickers = list(w)
+                weights = np.array([w[t] for t in tickers])
+                g = ratio(entry, m, close, m, tickers)
+                gap = float(weights @ g)
+                at_open = dict(zip(tickers, weights * g / gap))
+            paid = 0.0
+            if refresh:
+                target = dict(new) if isinstance(new, dict) else {t: 1 / len(new) for t in new}
+                names = sorted(set(target) | set(at_open))  # sorted: see `simulate`
+                paid = cost * sum(abs(target.get(t, 0) - at_open.get(t, 0)) for t in names)
+                at_open = target
+            tickers = list(at_open)
+            weights = np.array([at_open[t] for t in tickers])
+            g = ratio(close, m + 1, entry, m, tickers)  # the open to the next month-end close
+            day = float(weights @ g)
+            slots[k] = dict(zip(tickers, weights * g / day))
+            gross.append(gap * day - 1)
+            net.append(gap * (1 - paid) * day - 1)
+            fees.append(paid)
+        if net:
+            rows[m + 1] = {"ret": np.mean(net), "gross": np.mean(gross), "cost": np.mean(fees)}
+    out = pd.DataFrame.from_dict(rows, orient="index")
+    out.index.name = "month"
+    return out
+
+
 def trend_signal(
     prices: pd.DataFrame, ticker: str = "SPY", months: int = TREND_MONTHS
 ) -> pd.Series:

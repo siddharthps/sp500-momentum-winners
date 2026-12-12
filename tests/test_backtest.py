@@ -1,5 +1,7 @@
 """Offline tests for the rule columns and the staggered-portfolio simulation."""
 
+from hypothesis import given, settings
+from hypothesis import strategies as st
 import numpy as np
 import pandas as pd
 import pytest
@@ -112,6 +114,62 @@ def test_simulate_fails_loudly_on_a_missing_price():
     values = _values({"A": [10, np.nan]})
     with pytest.raises(ValueError, match="No value"):
         bt.simulate({M: ["A"]}, values, hold=1)
+
+
+# --- simulate_at_close: the forward tracker's accounting (#108) -------------------------------
+
+
+def test_simulate_at_close_values_at_the_close_and_trades_at_the_next_open():
+    close = _values({"A": [10, 12, 15]})
+    entry = _values({"A": [11, 13, 15]})  # the open after each month-end
+    sim = bt.simulate_at_close({M: ["A"]}, close, entry, hold=1, cost=0)
+    # bought at the open after M (11), valued at M+1's close (12); then held close to close,
+    # the overnight move (12 -> 13) included: 15 / 12
+    assert sim.index.tolist() == [M + 1, M + 2]
+    assert sim["ret"].tolist() == pytest.approx([12 / 11 - 1, 15 / 12 - 1])
+
+
+def test_simulate_at_close_sells_at_the_open_after_the_overnight_move_and_charges_turnover():
+    close = _values({"A": [10, 10, 10], "B": [10, 10, 10]})
+    entry = _values({"A": [10, 12, 12], "B": [10, 10, 10]})
+    sim = bt.simulate_at_close({M: ["A"], M + 1: ["B"]}, close, entry, hold=1, cost=0.001)
+    # month 1: buy A (one side); month 2: A gains 20% overnight, is sold at that open (two
+    # sides: A out, B in) and B is flat to the close
+    assert sim["gross"].tolist() == pytest.approx([0.0, 0.2])
+    assert sim["cost"].tolist() == pytest.approx([0.001, 0.002])
+    assert sim["ret"].tolist() == pytest.approx([-0.001, 1.2 * 0.998 - 1])
+
+
+def test_simulate_at_close_fails_loudly_on_a_missing_price():
+    close = _values({"A": [10, np.nan]})
+    with pytest.raises(ValueError, match="No value"):
+        bt.simulate_at_close({M: ["A"]}, close, close, hold=1)
+
+
+_TICKERS = ["A", "B", "C", "D"]
+
+
+@st.composite
+def _close_equals_open_case(draw):
+    n = draw(st.integers(min_value=2, max_value=9))
+    price = st.floats(min_value=0.5, max_value=50, allow_nan=False, allow_infinity=False)
+    cols = {t: draw(st.lists(price, min_size=n, max_size=n)) for t in _TICKERS}
+    pick_lists = st.lists(st.sampled_from(_TICKERS), max_size=3, unique=True)
+    picks = {M + i: draw(pick_lists) for i in range(n - 1) if i == 0 or draw(st.booleans())}
+    hold = draw(st.integers(min_value=1, max_value=4))
+    cost = draw(st.sampled_from([0.0, 0.001]))
+    return _values(cols), picks, hold, cost
+
+
+@settings(max_examples=200, deadline=None)
+@given(_close_equals_open_case())
+def test_simulate_at_close_equals_simulate_when_close_equals_the_next_open(case):
+    """With no overnight move the two accountings are the same strategy: every month's net,
+    gross and cost must match the backtest's simulation exactly."""
+    values, picks, hold, cost = case
+    expected = bt.simulate(picks, values, hold=hold, cost=cost)
+    got = bt.simulate_at_close(picks, values, values, hold=hold, cost=cost)
+    pd.testing.assert_frame_equal(got, expected, check_exact=False, rtol=1e-12, atol=1e-12)
 
 
 def test_parse_cell_round_trips_rule_name():

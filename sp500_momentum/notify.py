@@ -26,6 +26,8 @@ import pandas as pd
 import requests
 import typer
 
+from sp500_momentum.config import TRACKER_HOLD, TRACKER_TOP_N
+
 API = "https://api.telegram.org/bot{token}/sendMessage"
 MAX_LENGTH = 4096  # Telegram's limit per message
 # The US open, in the market's own time zone (#88). `made_at` stamps are written in UTC with their
@@ -129,8 +131,10 @@ def picks_message(
     result: pd.DataFrame | None,
     changes: tuple[list[str], list[str]],
     priced: float,
+    tracker: pd.DataFrame | None = None,
 ) -> str:
-    """The monthly message: both lists, what changed, last month's live result, the footer."""
+    """The monthly message: both lists, last month's live result, the forward tracker (#108,
+    once a month has ended), what changed, the footer."""
     e = html.escape
     trade = (decision + pd.offsets.BDay(1)).strftime("%a %d %b %Y")
     lines = [
@@ -150,6 +154,18 @@ def picks_message(
                 f"{r['beat']} of {r['priced']} beat SPY"
             )
         lines.append("")
+    if tracker is not None and not tracker.empty:
+        since, to = (pd.Period(tracker["month"].iloc[i], freq="M") for i in (0, -1))
+        last = tracker.iloc[-1]
+        lines += [
+            f"<b>$10,000 from the start of {since:%B %Y} to the end of {to:%B %Y}</b>",
+            (
+                f"Chosen rule (the rule list's first {TRACKER_TOP_N}, each held {TRACKER_HOLD} "
+                f"months): ${last['rule_value']:,.0f}"
+            ),
+            f"SPY: ${last['spy_value']:,.0f}",
+            "",
+        ]
     added, removed = changes
     lines.append(
         f"Data: {priced:.0%} of members priced; index changes this month: "
