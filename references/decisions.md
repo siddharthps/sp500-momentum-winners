@@ -528,6 +528,7 @@ a stock is the month's top gainer.
 - **A manual run is a dry run by default** (messages printed, nothing published), so testing can't post by accident.
 - **Known limit (GitHub docs, checked 11 Nov):** scheduled workflows in public repositories are disabled after 60 days without repository activity; re-enable on the Actions tab. Stated in Chapter 8's caveats.
 - **The remaining third-party actions are pinned to commit SHAs,** each looked up: `astral-sh/setup-uv` v6.8.0, `docker/setup-buildx-action` v3.12.0, `docker/build-push-action` v6.19.2, `docker/login-action` v3.7.0.
+- **Moved to Node 24 (11 Dec, #103).** Every Node 20 action was upgraded to its latest release, each looked up and its breaking changes read: `actions/checkout` v7, `upload-artifact` v7, `upload-pages-artifact` v5, `deploy-pages` v5 (first-party, major tags); `setup-uv` v10.4.2, `setup-buildx-action` v4.4.1, `build-push-action` v7.4.0, `login-action` v4.8.0 (SHA-pinned). `trivy-action` v0.36.0 was already the latest (a composite action that calls Node 24 actions). None of the breaking changes applies here: every `setup-uv` step sets `enable-cache: true` explicitly (so v10's new `auto` default doesn't apply), and the book site has no dotfiles (dropped since `upload-pages-artifact` v4).
 
 **What the live record tracks (11 Nov)**
 
