@@ -590,6 +590,17 @@ a stock is the month's top gainer.
 - **The hero chart is drawn by the pipeline** (`plots.hero_chart`, notebook 05), so a rebuild refreshes the front page with the book.
 - **`DATA_STATUS`: "final: rebuilt 16 Nov 2026 (final-2026-11b)"**, no longer "every delisted company's prices collected" (80 of the 216 tried have no free history). Pushed to the public dataset on 17 Nov (your call, against my "let the 1 Dec run carry it"), so the live dashboard shows it now.
 
+**MRNA's live rule score is genuine (11 Dec, #102)**
+
+- **The question:** the rule's live picks ranked MRNA first two months running, with a 6-month return of 3.83 (decision 30 Oct) and 4.17 (30 Nov). Tickers have carried another company's prices before (FB, STI, CPWR; the buyer-kept-the-ticker cases in #59), so the series was checked before trusting the picks.
+- **The answer: Moderna's own series, and a real move.** No fix, no rebuild.
+    - **Identity:** Yahoo lists MRNA as Moderna, Inc. (Nasdaq, biotechnology; about 405 million shares, a market value near $95 billion on 11 Dec). It has paid no dividend and had no split, and its adjusted close equals its close.
+    - **Volume rose with the price:** the monthly table's dollar volume went from about 0.22 to 0.26 billion (Aug to Dec 2025) to 2.6 to 3.7 billion (Sep to Oct 2026). A swapped series usually shows a price jump with volume that doesn't fit. MRNA is in neither suspect list (Yahoo liquidity, Alpha Vantage wrong security).
+    - **One event:** almost all of the move came on 19 Aug 2026, +177% in a day (close $174.38, from $62.96, on 199 million shares), after Moderna and Merck reported Phase 3 results for intismeran autogene with Keytruda in high-risk melanoma (primary endpoint, recurrence-free survival, met). It's the one MRNA month in `price_flags.csv` (August, +156%).
+    - **The press agrees with our numbers:** +156% in August ([Yahoo Finance / Insider Monkey, 1 Sep 2026](https://finance.yahoo.com/markets/stocks/articles/moderna-mrna-soars-156-august-054454391.html)); +176% on 19 Aug ([Yahoo Finance live blog, 19 Aug 2026](https://finance.yahoo.com/markets/live/stock-market-today-wednesday-august-19-dow-sp-500-nasdaq-081116064.html)); "more than 550% this year" by 28 Sep ([The Motley Fool, 28 Sep 2026](https://www.fool.com/investing/2026/09/28/up-over-550-in-2026-is-it-too-late-to-buy-moderna-stock/)); our table has $29.49 (Dec 2025) to $192.57 (Sep 2026), +553%.
+    - **The scores reproduce from the closes:** $221.72 / $45.94 - 1 = 3.83 (30 Oct against 30 Apr), and $243.80 / $47.19 - 1 = 4.17 (30 Nov against 29 May).
+- **A flag is a prompt to check, not a filter.** `price_flags.csv` lists months over +100% or under -75% and drops nothing. That's right here: dropping flagged months automatically would have removed one of 2026's biggest genuine momentum moves, the kind of move the rule exists to catch.
+
 **Tooling:** Cookiecutter Data Science v2.3.0 layout, uv, Python 3.12, pytest, ruff. No Makefile
 (Windows), so each step is a command in `sp500_momentum.dataset`.
 

@@ -1795,6 +1795,15 @@ The **whole flow carries over**: the named feature sets, time split, `pred` rule
     - **Breaking changes read, none applies:** `setup-uv` v7 to v10 (Node 24, `server-url` and custom manifests removed, cache pruning off by default, and v10's `enable-cache: auto` now disables the cache on some events; every step here sets `enable-cache: true`, and there's no `.tool-versions`). `upload-pages-artifact` v4 drops dotfiles (the built site has none). `build-push` v7 removes two `DOCKER_BUILD_*` env vars (not used). `checkout` v6 moves persisted credentials to a separate file (no workflow pushes). `upload-artifact` v7 adds unzipped single-file uploads (opt-in).
     - **The monthly workflow tested without risk:** dispatched on the branch with `dry_run=true` and `respect_due=true`. The record says December is done, so the picks step is skipped and nothing can be posted or published, but checkout, setup-uv and upload-artifact all run.
     - A scripted replacement (bytes in, bytes out, so CRLF is untouched) changed 14 lines in four files; each planned replacement matched at least once and the YAML still parses. decisions.md records the new versions.
+- **#103 merged as #106** (CI and Docker green on the PR; the branch's monthly dry run: `due=false`, the picks step skipped, no Node 20 warning, against one in the night's run on `main`).
+- **#102, MRNA's rule score (3.83 on 30 Oct, 4.17 on 30 Nov): genuine, no fix.** The checks, in order:
+    - **Our table (16 Nov build):** Moderna's closes $24 (Aug 2025) to $55 (Jul 2026), $140 (Aug), $193 (Sep), $222 (Oct); dollar volume rose ten- to sixteen-fold with it. One flagged month (Aug 2026, +156%). In neither suspect list.
+    - **Yahoo, fresh (scratch only, nothing written to `data/`):** Moderna, Inc., Nasdaq, no dividends or splits ever, adjusted close equals close. The move is one day: 19 Aug, +177% on 199 million shares, then -23.5% the next day.
+    - **The cause, from the press:** Phase 3 results of intismeran autogene with Merck's Keytruda in high-risk melanoma. Three pages read in full agree with our figures (+156% in August, +176% on 19 Aug, over +550% by 28 Sep). A fourth (Endpoints) refused the fetch (403), so it isn't cited.
+    - **The scores reproduce** from the month-end closes (221.72 / 45.94 and 243.80 / 47.19).
+    - The reasoning and sources are in decisions.md ("MRNA's live rule score is genuine").
+- **Trap: price flags are for review only.** An automatic outlier filter would have dropped the year's biggest real momentum move. The flag did its job here: it prompted a check.
+- **Trap: one vendor can't vouch for itself.** Our table and the fresh pull both come from Yahoo, so their agreement proves little. The independent evidence is the volume pattern and press figures that match ours.
 
 ---
 
