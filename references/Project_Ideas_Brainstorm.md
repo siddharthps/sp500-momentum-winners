@@ -1819,6 +1819,16 @@ The **whole flow carries over**: the named feature sets, time split, `pred` rule
     - **Lesson: a dry run of the whole monthly run is worth doing between live runs,** not only after a code change: index changes during the month can break the next run, and a forced dry run finds that weeks early.
 - **#111 merged as #112** (CI and Docker green; its branch dry run passed every check, and its rule list began MRNA, CRL, OKTA, REGN, VEEV, the same top 5 as the live 1 Dec picks).
 
+### Session 43 — Monday, 21 Dec 2026 (#113: two Telegram alerts from a false "due")
+
+- **What you saw:** two private-chat alerts from the Worker's 03:17 UTC run (run 50720170653): the run's own "Monthly run: HTTPError 403" and the workflow's "Monthly run failed". Nothing was posted or published. The backup schedule's run (11:57 UTC) read the record normally (`['2026-10', '2026-11']`, `due=false`).
+- **The cause:** Hugging Face answered 429 to all six tries for `live_picks.csv`. huggingface_hub 2.4.0 turns any failed HEAD with no cached copy into `LocalEntryNotFoundError`, a subclass of `EntryNotFoundError`, which `hub.fetch_file` caught as "the record isn't there yet". So the rate limit read as an empty record, `due=true`, and a full run started. It then got 403 from FRED (CPILFESL) and failed.
+- **The second net held:** `_run` checks the pulled snapshot's record again, so it would most likely have stopped at "Picks for 2026-11 already made" even without the FRED error. False alarms and a wasted run, not a double post.
+- **Fix (#113):** `fetch_file` catches only `RemoteEntryNotFoundError` (a real 404; read in the library source: a 404 is re-raised as itself, other HTTP errors become `LocalEntryNotFoundError`). Any other failure now stops `due`, and the workflow's failure alert tells the private chat. Three tests written first, two seen failing on `main`: a fake 429 makes `fetch_file` raise, `due` writes no `due=` line, a real 404 still returns `None`. A hand mutation check (no mutation tool in this repo) killed all four mutants, the original bug among them.
+- **Trap: catching an exception class catches its subclasses.** A library can hang "couldn't check" under "doesn't exist". Read a library's error hierarchy before catching a parent class to mean one thing.
+- **Trap again: a heredoc append wrote LF into CRLF test files;** `ruff format` normalised them.
+- **Open, not part of #113:** the FRED 403. The 11:57 run never reached FRED, so today's logs can't say whether it was a short block or a key problem.
+
 ---
 
 ## 9. Decisions and Parking Lot
