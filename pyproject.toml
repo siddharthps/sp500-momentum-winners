@@ -64,6 +64,7 @@ force-sort-within-sections = true
 
 [dependency-groups]
 dev = [
+    "exchange-calendars>=4.13.4",
     "hypothesis>=6.170.28",
     "kaleido>=1.5.0",
     "mkdocs-material>=9.8.0",

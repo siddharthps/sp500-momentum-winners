@@ -26,9 +26,11 @@ touched.
 **It runs in the night after a month's last close** (the Sunday night, when a month ends at a
 weekend), before the next open, so the golden rule holds: features at the month-end close, the trade
 at the next open. If that run can't finish (prices not yet complete, or a service down), the next
-night tries again, after the open: those picks use the same month-end data, so nothing leaks, but
-they couldn't have been traded, so they're kept in the record and left out of the live result. It
-runs on GitHub's servers (Section 3.5), so it doesn't depend on any one computer being on.
+night tries again, usually after the open: those picks use the same month-end data, so nothing
+leaks, but they couldn't have been traded, so they're kept in the record and left out of the live
+result. "The next open" is the next day the exchange trades: when the weekday after a month-end is a
+market holiday (New Year's Day, say), a retry that day is still in time and counts. It runs on
+GitHub's servers (Section 3.5), so it doesn't depend on any one computer being on.
 
 ---
 
