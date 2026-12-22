@@ -208,6 +208,13 @@ def test_picks_message_has_both_lists_the_result_and_the_footer():
     assert "+5.0% vs SPY +2.0%; 6 of 10 beat SPY" in msg
     assert "+1 (NEW), −1 (OLD)" in msg
     assert msg.endswith(nt.FOOTER)
+
+
+def test_picks_message_names_the_real_next_open():
+    """#115: after the 31 Dec 2026 decision the market opens Mon 4 Jan 2027 (1 Jan is closed)."""
+    picks = pd.DataFrame({"strategy": ["model", "rule"], "ticker": ["A", "B"], "rank": [1, 1]})
+    msg = nt.picks_message(picks, pd.Timestamp("2026-12-31"), None, ([], []), 0.99)
+    assert "Buy at the next open (Mon 04 Jan 2027)" in msg
     assert "$10,000" not in msg  # no tracker passed: no tracker line
 
 

@@ -138,7 +138,7 @@ def picks_message(
     """The monthly message: both lists, last month's live result, the forward tracker (#108,
     once a month has ended), what changed, the footer."""
     e = html.escape
-    trade = (decision + pd.offsets.BDay(1)).strftime("%a %d %b %Y")
+    trade = next_trading_day(decision).strftime("%a %d %b %Y")  # holidays skipped (#115)
     lines = [
         f"<b>S&amp;P 500 momentum: picks at the {decision:%d %b %Y} close</b>",
         f"Buy at the next open ({trade}), equal weight, hold one month.",
