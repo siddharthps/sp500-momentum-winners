@@ -282,9 +282,14 @@ def pull_snapshot(revision: str | None = None) -> None:
 
 def fetch_file(local_path: Path) -> Path | None:
     """One file of the private snapshot (by its project path), or None if it isn't there yet.
-    Lets a scheduled run decide whether it has work before pulling everything."""
+    Lets a scheduled run decide whether it has work before pulling everything.
+
+    Only a real 404 from the Hub means "not there yet". Any other failure (a 429, a 5xx, no
+    connection) raises: the library reports those as LocalEntryNotFoundError, which is also an
+    EntryNotFoundError, so catching the parent once read a rate limit as "no record" and made a
+    done month look due (#113)."""
     from huggingface_hub import hf_hub_download
-    from huggingface_hub.errors import EntryNotFoundError
+    from huggingface_hub.errors import RemoteEntryNotFoundError
 
     private_id, _ = repo_ids()
     try:
@@ -296,7 +301,7 @@ def fetch_file(local_path: Path) -> Path | None:
                 token=_token(),
             )
         )
-    except EntryNotFoundError:
+    except RemoteEntryNotFoundError:
         return None
 
 

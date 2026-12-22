@@ -130,7 +130,9 @@ Each run:
 
 1. `predict due` downloads only the running record (`data/processed/live_picks.csv`) from the
    private snapshot and prints `due=true` if last month's picks aren't in it (weekdays, by the
-   runner's UTC clock).
+   runner's UTC clock). Only a record that isn't on the Hub at all counts as empty. If it can't be
+   read (a rate limit, an outage), the step fails, the private chat is alerted, and nothing runs;
+   the next trigger tries again (#113).
 2. If due: `predict run --from-file` pulls the private snapshot, downloads fresh data (Wikipedia,
    Yahoo with paced retries, FRED with retries), rebuilds, checks and makes the picks. It then
    uploads the private snapshot (which holds the running record), and **only once that's done**

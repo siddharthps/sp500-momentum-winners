@@ -63,3 +63,36 @@ def test_stage_public_writes_derived_tables_and_a_card(tmp_path, monkeypatch):
     assert "close_adj" not in pd.read_parquet(out / "features.parquet").columns
     card = (out / "README.md").read_text(encoding="utf-8")
     assert "**Status:** preview" in card and "Raw prices are not included" in card
+
+
+def _fake_download(monkeypatch, error):
+    """Make the Hub's download raise `error`, offline (#113)."""
+    import huggingface_hub
+
+    def fake(**kwargs):
+        raise error
+
+    monkeypatch.setattr(huggingface_hub, "hf_hub_download", fake)
+    monkeypatch.setenv("HF_USER", "someone")
+    monkeypatch.setenv("HF_TOKEN", "not-a-real-token")
+
+
+def test_fetch_file_returns_none_only_when_the_file_is_missing(monkeypatch):
+    """A real 404 from the Hub: the record doesn't exist yet (the first-ever run)."""
+    import httpx2
+    from huggingface_hub.errors import RemoteEntryNotFoundError
+
+    response = httpx2.Response(404, request=httpx2.Request("HEAD", "https://huggingface.co/x"))
+    _fake_download(monkeypatch, RemoteEntryNotFoundError("404: no such file", response=response))
+    assert hub.fetch_file(hub.LIVE_PICKS) is None
+
+
+def test_fetch_file_fails_when_the_hub_cant_be_read(monkeypatch):
+    """A 429, a 5xx or an outage reaches the caller as LocalEntryNotFoundError, a subclass of
+    EntryNotFoundError (21 Dec 2026). It must never read as "no record", or a done month looks
+    due (#113)."""
+    from huggingface_hub.errors import LocalEntryNotFoundError
+
+    _fake_download(monkeypatch, LocalEntryNotFoundError("couldn't reach the Hub"))
+    with pytest.raises(LocalEntryNotFoundError, match="couldn't reach the Hub"):
+        hub.fetch_file(hub.LIVE_PICKS)

@@ -229,3 +229,24 @@ def test_a_failing_tracker_alerts_privately_and_lets_the_picks_post(monkeypatch)
     assert (
         len(alerts) == 1 and "No value for" in alerts[0] and "picks posted without it" in alerts[0]
     )
+
+
+def test_due_fails_closed_when_the_record_cant_be_read(monkeypatch, tmp_path):
+    """An unreadable record (a Hugging Face 429, 21 Dec 2026) stops `due` with an error: it
+    never prints or writes due=true (#113)."""
+    import huggingface_hub
+    from huggingface_hub.errors import LocalEntryNotFoundError
+    from typer.testing import CliRunner
+
+    def unreadable(**kwargs):  # what hf_hub_download raises after a 429 with no cached copy
+        raise LocalEntryNotFoundError("couldn't reach the Hub")
+
+    monkeypatch.setattr(huggingface_hub, "hf_hub_download", unreadable)
+    monkeypatch.setenv("HF_USER", "someone")
+    monkeypatch.setenv("HF_TOKEN", "not-a-real-token")
+    output = tmp_path / "github_output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    result = CliRunner().invoke(pr.app, ["due"])
+    assert isinstance(result.exception, LocalEntryNotFoundError)
+    assert "due=" not in result.output
+    assert not output.exists()
