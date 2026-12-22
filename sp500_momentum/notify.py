@@ -27,6 +27,7 @@ import requests
 import typer
 
 from sp500_momentum.config import TRACKER_HOLD, TRACKER_TOP_N
+from sp500_momentum.market_days import next_trading_day
 
 API = "https://api.telegram.org/bot{token}/sendMessage"
 MAX_LENGTH = 4096  # Telegram's limit per message
@@ -100,11 +101,12 @@ def private(text: str, dry_run: bool = False) -> bool:
 
 def tradeable(made_at: str, decision_date: str) -> bool:
     """Were the picks made before the next open they trade at? (The first file, for Oct 2026,
-    was made days later: nothing leaks, but it couldn't have been traded.)"""
+    was made days later: nothing leaks, but it couldn't have been traded.) The trade day is the
+    next NYSE trading day, holidays included: after 31 Dec 2026 it's Mon 4 Jan 2027 (#109)."""
     made = pd.Timestamp(made_at)
     if made.tzinfo is None:  # the PC era's stamps carry no zone: they're US Central
         made = made.tz_localize(LEGACY_TZ)
-    trade_day = (pd.Timestamp(decision_date) + pd.offsets.BDay(1)).normalize()
+    trade_day = next_trading_day(pd.Timestamp(decision_date))
     open_at = (trade_day + OPEN_TIME).tz_localize(MARKET_TZ)  # 09:30 New York, DST included
     return made < open_at
 

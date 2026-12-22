@@ -1,5 +1,9 @@
 """Offline tests for the Telegram notifications (#38). No message is ever really sent."""
 
+import datetime as dt
+
+from hypothesis import given, settings
+from hypothesis import strategies as st
 from loguru import logger
 import pandas as pd
 import pytest
@@ -93,6 +97,54 @@ def test_tradeable_follows_daylight_saving():
     # A Central stamp in summer: 08:29 CDT is 09:29 New York, just before the open
     assert nt.tradeable("2026-04-01 08:29", "2026-03-31")
     assert not nt.tradeable("2026-04-01 08:31", "2026-03-31")
+
+
+def test_tradeable_skips_new_years_day():
+    """#109: after the 31 Dec 2026 decision the market next opens Mon 4 Jan 2027, 09:30 EST
+    (14:30 UTC, 08:30 Central). 1 Jan is a holiday, so a late retry that day is still in time."""
+    assert nt.tradeable("2027-01-01T03:17+00:00", "2026-12-31")  # the Worker's run
+    assert nt.tradeable("2027-01-01T20:00+00:00", "2026-12-31")  # a late backup run
+    assert nt.tradeable("2027-01-04T14:29+00:00", "2026-12-31")
+    assert not nt.tradeable("2027-01-04T15:00+00:00", "2026-12-31")
+    assert nt.tradeable("2027-01-04 08:29", "2026-12-31")  # a zoneless (Central) stamp
+    assert not nt.tradeable("2027-01-04 08:31", "2026-12-31")
+
+
+def test_tradeable_skips_labor_day():
+    """Fri 31 Aug 2029 -> Labor Day (Mon 3 Sep) -> open Tue 4 Sep, 09:30 EDT = 13:30 UTC."""
+    assert nt.tradeable("2029-09-03T15:00+00:00", "2029-08-31")
+    assert nt.tradeable("2029-09-04T13:29+00:00", "2029-08-31")
+    assert not nt.tradeable("2029-09-04T13:31+00:00", "2029-08-31")
+
+
+def _reference_tradeable(made_at: pd.Timestamp, decision: pd.Timestamp) -> bool:
+    """A plain reference: walk forward day by day to the first weekday that isn't on the
+    holiday list, and compare with 09:30 New York built with the standard library's zoneinfo."""
+    from zoneinfo import ZoneInfo
+
+    from sp500_momentum import market_days
+
+    day = decision.date() + dt.timedelta(days=1)
+    while day.weekday() >= 5 or pd.Timestamp(day) in market_days.market_holidays(day.year):
+        day += dt.timedelta(days=1)
+    open_at = dt.datetime.combine(day, dt.time(9, 30), tzinfo=ZoneInfo("America/New_York"))
+    return made_at.to_pydatetime() < open_at
+
+
+@settings(max_examples=300, deadline=None)
+@given(
+    decision=st.dates(dt.date(2010, 1, 1), dt.date(2035, 12, 31)).filter(
+        lambda d: d.weekday() < 5
+    ),
+    minutes=st.integers(0, 10 * 24 * 60),
+)
+def test_tradeable_matches_a_simple_reference(decision, minutes):
+    """Any decision weekday and any stamp up to ten days after it (UTC)."""
+    decision = pd.Timestamp(decision)
+    made = decision.tz_localize("UTC") + pd.Timedelta(minutes=minutes)
+    assert nt.tradeable(made.isoformat(), str(decision.date())) == _reference_tradeable(
+        made, decision
+    )
 
 
 def test_the_monthly_run_stamps_made_at_in_utc_with_its_zone():

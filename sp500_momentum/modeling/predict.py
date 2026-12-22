@@ -23,14 +23,13 @@ import json
 import os
 import time
 
-from dateutil.easter import easter
 import joblib
 from loguru import logger
 import numpy as np
 import pandas as pd
 import typer
 
-from sp500_momentum import notify
+from sp500_momentum import market_days, notify
 from sp500_momentum.config import (
     DATA_STATUS,
     FEATURES_TABLE,
@@ -76,24 +75,12 @@ def _main():
 # ---------------------------------------------------------------------------------------------
 
 
-def _market_holidays(year: int) -> set[pd.Timestamp]:
-    """The US exchange holidays that can fall on a month's last weekday: Good Friday, Memorial
-    Day (the last Monday of May) and Thanksgiving (the fourth Thursday of November)."""
-    good_friday = pd.Timestamp(easter(year)) - pd.Timedelta(days=2)
-    may31 = pd.Timestamp(year, 5, 31)
-    memorial = may31 - pd.Timedelta(days=(may31.weekday() - 0) % 7)
-    nov1 = pd.Timestamp(year, 11, 1)
-    thanksgiving = nov1 + pd.Timedelta(days=(3 - nov1.weekday()) % 7 + 21)
-    return {good_friday, memorial, thanksgiving}
-
-
 def last_trading_day(month: pd.Period) -> pd.Timestamp:
-    """The month's last weekday that isn't an exchange holiday."""
-    day = pd.offsets.BMonthEnd().rollforward(month.to_timestamp())
-    holidays = _market_holidays(month.year)
-    while day in holidays:
+    """The month's last weekday that isn't an NYSE holiday (the shared calendar, #109)."""
+    day = pd.offsets.BMonthEnd().rollforward(month.to_timestamp()).normalize()
+    while not market_days.is_trading_day(day):
         day -= pd.offsets.BDay(1)
-    return day.normalize()
+    return day
 
 
 def month_end_problems(

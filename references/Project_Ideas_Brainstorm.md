@@ -1828,6 +1828,14 @@ The **whole flow carries over**: the named feature sets, time split, `pred` rule
 - **Trap: catching an exception class catches its subclasses.** A library can hang "couldn't check" under "doesn't exist". Read a library's error hierarchy before catching a parent class to mean one thing.
 - **Trap again: a heredoc append wrote LF into CRLF test files;** `ruff format` normalised them.
 - **Open, not part of #113:** the FRED 403. The 11:57 run never reached FRED, so today's logs can't say whether it was a short block or a key problem.
+- **#113 merged as #114** (CI and Docker green).
+- **#109, `tradeable` and market holidays (your call: our own list, a library as test oracle, as recommended).** The trade day was the next weekday, so after the 31 Dec 2026 decision a late run on 1 Jan would have been marked "not tradeable" (the real open is Mon 4 Jan, 09:30 EST = 14:30 UTC = 08:30 Central). With the full list, 41 month-ends from 2010 to 2035 are affected, not the rare case the issue assumed: every December where 31 Dec isn't a Friday, plus Labor Day, Good Friday and Memorial Day cases.
+    - **Built:** `market_days` (the ten scheduled NYSE holidays and their observance rules, `is_trading_day`, `next_trading_day`), used by `tradeable` and by `last_trading_day`, which had its own three-holiday list. Not named `calendar.py`, which would shadow the standard library.
+    - **Premise checked first:** the full list leaves `last_trading_day` unchanged in all 324 months from 2010 to 2036, so the month-end check moves no date.
+    - **Checks written first:** the 1 Jan 2027 and Labor Day 2029 cases failed on `main`. `exchange_calendars` 4.13.4 (dev only; works with pandas 3.1.0) agrees with our holidays in every year from 2010 to 2035, and with the next trading day after every month-end. A Hypothesis test (300 cases) matches a day-by-day reference using the standard library's zoneinfo. 265 tests in all. A hand mutation check killed 11 of 11 planted mistakes (each observance rule, each holiday, and `tradeable` reverted to `BDay(1)`).
+    - **Trap: NYSE doesn't observe a Saturday New Year's Day on the Friday before** (31 Dec 2021 was a trading day), unlike the federal rule. The oracle test is what would catch a mistake here.
+    - **Chapter 8:** "the next night tries again, after the open" became "usually after the open", with the holiday case, since a retry on 1 Jan now counts.
+    - **Found: the message, the dashboard and the rebuild summary show the next weekday as "the next open"** (the 1 Jan message would say Fri 01 Jan 2027). Text only; its own issue, #115, to fix right after (your call).
 
 ---
 

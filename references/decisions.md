@@ -348,6 +348,7 @@ a stock is the month's top gainer.
 - **Prices for active tickers are re-downloaded in full, never appended:** the adjusted close is recomputed backwards after every dividend or split.
 - **Checks that stop the run and write nothing:**
   - the latest decision isn't the month's last trading day (Good Friday, Memorial Day and Thanksgiving allowed for);
+    - *Note, 21 Dec 2026 (#109):* the check now uses the full NYSE holiday list, shared with `tradeable`. Its month-end dates are unchanged in all 324 months from 2010 to 2036 (checked).
   - SPY lacks a close, or under 95% of members are priced;
   - a member has no sector;
   - the feature columns differ from the tuned model's.
@@ -362,6 +363,7 @@ a stock is the month's top gainer.
   - You asked what there'd be to show if everything went to you only. The picks are already public in `reports/picks/`; a channel makes them viewable at `t.me/s/<name>` without an account and timestamps them independently.
   - That changed my first recommendation (a private chat only) to the split.
 - **The live record in each message from Jan 2027:** last month's picks, from the next open to the month-end close, against SPY, and how many beat it. Only tradeable picks count (made before the next 08:30 Central open), so the Oct 2026 file is left out.
+  - *Note, 21 Dec 2026 (#109):* "the next open" is now the next NYSE trading day, holidays included (it was the next weekday). The Oct 2026 file is still left out.
 - **Defaults:**
   - plain `requests` (send-only, no bot framework or server);
   - a failed message never fails the run;
@@ -613,6 +615,14 @@ Settled on 11 Dec 2026, before the tracker's first month (December) had ended. T
 - **Shown first on the dashboard's Live record tab** (two values and a linear-scale chart) **and as lines in the monthly message**, once a month has ended. The model-vs-rule record stays, below it.
 - **A tracker failure never stops the post:** the private chat is told and the picks go out without its lines. It's secondary to the picks.
 - **Dev dependency: Hypothesis 6.170.28** for the property tests (no look-ahead; equal to `simulate` when close = open), the newest release at least a week old, as for filelock (#104).
+
+**Picks count as tradeable against the real next trading day (21 Dec, #109), your call, as recommended**
+
+- **The problem:** `notify.tradeable` took the trade day as the next weekday, so a holiday counted as an open. After the 31 Dec 2026 decision it assumed Fri 1 Jan; the market opens Mon 4 Jan, 09:30 EST (14:30 UTC, 08:30 Central). A late backup run on 1 Jan would have been marked "not tradeable" and the month dropped from the live record and the forward tracker for good. It's common: with the full holiday list, 41 month-ends from 2010 to 2035 have a holiday as the next weekday (every December where 31 Dec isn't a Friday, plus Labor Day, Good Friday and Memorial Day cases).
+- **One calendar, written in the project:** the ten scheduled NYSE holidays with their observance rules (Sunday to Monday, Saturday to Friday, except no Friday observance for a Saturday New Year's Day; Juneteenth from 2022). Both `tradeable` and the month-end check use it. Unscheduled closures (such as 9 Jan 2025) are left out on purpose: missing one only makes `tradeable` stricter, never admits late picks.
+- **Checked against an independent library, in tests only:** `exchange_calendars` 4.13.4 (released 29 Nov 2026), a dev dependency the monthly run never imports. Our list equals its scheduled holidays in every year from 2010 to 2035, and the next trading day after every month-end matches. Chosen over a runtime library (one more production dependency in the public image) and over hand-picked test dates alone (code and tests written together can share one misunderstanding).
+- **No recorded verdict changes:** the Oct and Nov 2026 decisions are followed by ordinary trading days.
+- **Found along the way, its own issue (#115):** the message, the dashboard and the rebuild summary still show the next weekday as "the next open" (text only).
 
 **Tooling:** Cookiecutter Data Science v2.3.0 layout, uv, Python 3.12, pytest, ruff. No Makefile
 (Windows), so each step is a command in `sp500_momentum.dataset`.
