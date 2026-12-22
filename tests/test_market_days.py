@@ -5,6 +5,9 @@ compared with it year by year, so a misunderstanding of a holiday rule can't pas
 and its tests.
 """
 
+from pathlib import Path
+import re
+
 import exchange_calendars as xc
 import pandas as pd
 import pytest
@@ -64,3 +67,18 @@ def test_next_trading_day_after_every_month_end_matches_the_exchange():
 )
 def test_next_trading_day_examples(decision, trade_day):
     assert md.next_trading_day(pd.Timestamp(decision)) == pd.Timestamp(trade_day)
+
+
+def test_no_weekday_only_business_day_offsets_are_left():
+    """#115: `BDay` skips weekends but not holidays, so "decision + BDay(1)" once showed a closed
+    day as the next open. Trading days come from the calendar only, in the package and the
+    dashboard."""
+    root = Path(__file__).resolve().parents[1]
+    offenders = [
+        f"{path.relative_to(root)}:{n}"
+        for folder in ("sp500_momentum", "dashboard")
+        for path in sorted((root / folder).rglob("*.py"))
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if re.search(r"\b(BDay|BusinessDay)\b", line)
+    ]
+    assert offenders == []

@@ -5,6 +5,9 @@ would install the whole model stack): the few calculations it needs live here, a
 check them against the package where they overlap.
 """
 
+from functools import lru_cache
+
+from dateutil.easter import easter  # python-dateutil comes with pandas
 import numpy as np
 import pandas as pd
 
@@ -19,6 +22,48 @@ LINES = {  # column -> (label, colour)
     "spy": ("SPY", INK_2),
 }
 STRATEGY_NAMES = {"model": "Headline model", "rule": "Rule: top 6-month return"}
+
+
+@lru_cache
+def _market_holidays(year: int) -> frozenset[pd.Timestamp]:
+    """The scheduled NYSE holidays on weekdays: a copy of `sp500_momentum.market_days`, which
+    the tests check against `exchange_calendars`; a test checks this copy against it daily."""
+
+    def observed(day):  # Sunday -> Monday; Saturday -> Friday, but not a Saturday 1 Jan
+        if day.weekday() == 6:
+            return day + pd.Timedelta(days=1)
+        if day.weekday() == 5:
+            return None if (day.month, day.day) == (1, 1) else day - pd.Timedelta(days=1)
+        return day
+
+    def nth(month, weekday, n):
+        first = pd.Timestamp(year, month, 1)
+        return first + pd.Timedelta(days=(weekday - first.weekday()) % 7 + 7 * (n - 1))
+
+    may31 = pd.Timestamp(year, 5, 31)
+    fixed = [(1, 1), (7, 4), (12, 25)] + ([(6, 19)] if year >= 2022 else [])
+    days = {observed(pd.Timestamp(year, m, d)) for m, d in fixed} | {
+        nth(1, 0, 3),  # Martin Luther King Jr. Day
+        nth(2, 0, 3),  # Washington's Birthday
+        pd.Timestamp(easter(year)) - pd.Timedelta(days=2),  # Good Friday
+        may31 - pd.Timedelta(days=may31.weekday()),  # Memorial Day, the last Monday of May
+        nth(9, 0, 1),  # Labor Day
+        nth(11, 3, 4),  # Thanksgiving
+    }
+    return frozenset(d for d in days if d is not None)
+
+
+def next_trading_day(day) -> pd.Timestamp:
+    """The first NYSE trading day after `day` (weekends and scheduled holidays skipped)."""
+    day = pd.Timestamp(day).normalize() + pd.Timedelta(days=1)
+    while day.weekday() >= 5 or day in _market_holidays(day.year):
+        day += pd.Timedelta(days=1)
+    return day
+
+
+def trade_day_label(decision) -> str:
+    """When picks made at `decision`'s close are bought, e.g. "Monday 04 January 2027" (#115)."""
+    return next_trading_day(decision).strftime("%A %d %B %Y")
 
 
 def latest_picks(live_picks: pd.DataFrame) -> tuple[str, pd.DataFrame]:

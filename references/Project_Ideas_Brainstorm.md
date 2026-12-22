@@ -1836,6 +1836,13 @@ The **whole flow carries over**: the named feature sets, time split, `pred` rule
     - **Trap: NYSE doesn't observe a Saturday New Year's Day on the Friday before** (31 Dec 2021 was a trading day), unlike the federal rule. The oracle test is what would catch a mistake here.
     - **Chapter 8:** "the next night tries again, after the open" became "usually after the open", with the holiday case, since a retry on 1 Jan now counts.
     - **Found: the message, the dashboard and the rebuild summary show the next weekday as "the next open"** (the 1 Jan message would say Fri 01 Jan 2027). Text only; its own issue, #115, to fix right after (your call).
+- **#109 merged as #116** (CI and Docker green).
+- **#115, the displayed "next open".** The message, the rebuild summary and the dashboard's Picks tab now name the next NYSE trading day: after the 31 Dec 2026 decision, Mon 04 Jan 2027, not Fri 01 Jan.
+    - **Package:** `notify.picks_message` uses `market_days.next_trading_day`. The rebuild summary's dictionary moved into a pure `pipeline.pick_info`, so it's testable without loading models. `last_trading_day` now steps back by calendar days on the shared calendar, so no `BDay` is left anywhere.
+    - **Dashboard:** it can't import the package, so `logic.py` has a copy of the calendar and `trade_day_label`. Tests: its next trading day equals the package's on every calendar day from 2010 to 2035, and its holiday sets equal the package's year by year.
+    - **A guard test** fails on any `BDay` or `BusinessDay` in the package or the dashboard. These offsets skip weekends but not holidays, which is how the bug spread to four places.
+    - **Checks written first:** the five new tests failed on `main`, the message one showing "Fri 01 Jan 2027". 270 tests in all.
+    - **Trap: an equivalent mutant hid a real difference.** Observing a Saturday 1 Jan on 31 Dec in the dashboard's copy survived the daily comparison, because that date lands in the next year's set, which a 31 Dec lookup never reads. The year-by-year set check kills it: 8 of 8 mutants killed.
 
 ---
 

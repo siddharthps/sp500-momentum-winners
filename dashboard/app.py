@@ -135,7 +135,7 @@ the backtest, and checks that the model still sees the kind of market it was tra
 
 with picks_tab:
     decision, picks = logic.latest_picks(data["picks"])
-    trade = (pd.Timestamp(decision) + pd.offsets.BDay(1)).strftime("%A %d %B %Y")
+    trade = logic.trade_day_label(decision)
     st.subheader(f"Picks at the {pd.Timestamp(decision):%d %B %Y} close")
     st.write(f"Buy at the next open ({trade}), equal weight, hold one month.")
     cols = st.columns(2)

@@ -35,6 +35,7 @@ from sp500_momentum.config import (
     RULE_CHECK_FROM,
     SPLIT,
 )
+from sp500_momentum.market_days import next_trading_day
 
 REGIMES = ("local", "hub", "download")
 
@@ -220,15 +221,26 @@ def latest_picks() -> tuple[pd.DataFrame, dict]:
         ],
         ignore_index=True,
     )
-    info = {
+    return picks, pick_info(name, decision, trained_to, len(rows), problems)
+
+
+def pick_info(
+    name: str,
+    decision: pd.Timestamp,
+    trained_to: pd.Timestamp,
+    scored: int,
+    problems: list[str],
+) -> dict:
+    """The summary printed with the picks. The trade day is the next NYSE trading day, holidays
+    skipped (#115)."""
+    return {
         "model": name,
         "decision": f"{decision:%Y-%m-%d}",
-        "trade at the next open": f"{decision + pd.offsets.BDay(1):%a %d %b %Y}",
+        "trade at the next open": f"{next_trading_day(decision):%a %d %b %Y}",
         "refitted on decisions to": f"{trained_to:%Y-%m-%d}",
-        "members scored": len(rows),
+        "members scored": scored,
         "checks": problems or "all passed",
     }
-    return picks, info
 
 
 def backtest_summary() -> pd.DataFrame:

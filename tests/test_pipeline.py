@@ -1,8 +1,19 @@
 """Offline tests for the run-all workflow's entry points (#19)."""
 
+import pandas as pd
 import pytest
 
 from sp500_momentum import pipeline
+
+
+def test_pick_info_names_the_real_next_open():
+    """#115: the rebuild summary's trade day skips market holidays (1 Jan 2027 is closed)."""
+    info = pipeline.pick_info(
+        "model_x", pd.Timestamp("2026-12-31"), pd.Timestamp("2026-10-30"), 503, []
+    )
+    assert info["trade at the next open"] == "Mon 04 Jan 2027"
+    assert info["decision"] == "2026-12-31" and info["checks"] == "all passed"
+    assert info["members scored"] == 503
 
 
 def test_local_regime_touches_nothing():

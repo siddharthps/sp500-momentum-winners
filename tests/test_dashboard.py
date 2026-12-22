@@ -13,7 +13,7 @@ DASHBOARD = Path(__file__).resolve().parents[1] / "dashboard"
 sys.path.insert(0, str(DASHBOARD))
 import logic
 
-from sp500_momentum import monitoring, plots
+from sp500_momentum import market_days, monitoring, plots
 
 
 def _returns():
@@ -34,6 +34,22 @@ def test_palette_and_drift_reading_match_the_package():
     assert logic.SLOTS == plots.SLOTS
     for v in (0.05, 0.2, 0.4, np.nan):
         assert logic.drift_level(v) == monitoring.drift_level(v)
+
+
+def test_trade_day_matches_the_package_calendar():
+    """#115: the dashboard's copy of the NYSE calendar agrees with the package's on every
+    calendar day from 2010 to 2035 (the package's is checked against exchange_calendars)."""
+    for day in pd.date_range("2010-01-01", "2035-12-31"):
+        assert logic.next_trading_day(day) == market_days.next_trading_day(day), day
+    # The lists themselves too: a holiday filed under the wrong year (a Saturday 1 Jan observed
+    # on the 31 Dec before) is never looked up, so the daily check alone can't see it.
+    for year in range(2010, 2036):
+        assert logic._market_holidays(year) == market_days.market_holidays(year), year
+
+
+def test_trade_day_label_skips_holidays():
+    assert logic.trade_day_label("2026-12-31") == "Monday 04 January 2027"  # 1 Jan is closed
+    assert logic.trade_day_label("2026-11-30") == "Tuesday 01 December 2026"
 
 
 def test_window_and_value_paths_start_at_ten_thousand():

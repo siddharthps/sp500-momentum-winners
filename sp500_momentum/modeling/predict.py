@@ -77,9 +77,9 @@ def _main():
 
 def last_trading_day(month: pd.Period) -> pd.Timestamp:
     """The month's last weekday that isn't an NYSE holiday (the shared calendar, #109)."""
-    day = pd.offsets.BMonthEnd().rollforward(month.to_timestamp()).normalize()
+    day = month.to_timestamp(how="end").normalize()
     while not market_days.is_trading_day(day):
-        day -= pd.offsets.BDay(1)
+        day -= pd.Timedelta(days=1)
     return day
 
 
